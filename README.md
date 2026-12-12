@@ -48,4 +48,4 @@ tunekey quit
 
 ## Documentation
 
-See [`docs/tunekey-manual/tunekey-manual.tex`](docs/tunekey-manual/tunekey-manual.tex) for the full ConTeXt manual.
+See [`docs/tunekey-manual/tunekey-manual.pdf`](docs/tunekey-manual/tunekey-manual.tex) for the full ConTeXt manual.
