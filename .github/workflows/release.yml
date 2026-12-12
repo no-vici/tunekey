@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install ALSA dev headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - name: Build release
+        run: cargo build --release
+      - name: Package Linux tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -C target/release -czf "tunekey-${VERSION}-linux-x86_64.tar.gz" tunekey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifact
+          path: tunekey-*-linux-x86_64.tar.gz
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build universal binary
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create \
+            target/aarch64-apple-darwin/release/tunekey \
+            target/x86_64-apple-darwin/release/tunekey \
+            -output dist/tunekey
+          chmod +x dist/tunekey
+      - name: Create macOS DMG
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          DMG="tunekey-${VERSION}-macos-universal.dmg"
+          hdiutil create -volname "tunekey ${VERSION}" -srcfolder dist -ov -format UDZO "$DMG"
+          shasum -a 256 "$DMG" | awk '{print $1}' > dmg.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifact
+          path: |
+            tunekey-*-macos-universal.dmg
+            dmg.sha256
+
+  release:
+    needs: [build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/tunekey-*-linux-x86_64.tar.gz
+            artifacts/tunekey-*-macos-universal.dmg
+      - name: Update Casks/tunekey.rb
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          SHA256="$(cat artifacts/dmg.sha256)"
+          sed -i "s/version \".*\"/version \"${VERSION}\"/" Casks/tunekey.rb
+          sed -i "s/sha256 .*/sha256 \"${SHA256}\"/" Casks/tunekey.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Casks/tunekey.rb
+          git commit -m "chore(cask): update tunekey to v${VERSION}" || exit 0
+          git push origin HEAD:main

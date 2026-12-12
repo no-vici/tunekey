@@ -1,0 +1,5 @@
+/target
+*.log
+*.tuc
+*.pgf
+*.txt

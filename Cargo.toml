@@ -1,0 +1,16 @@
+[package]
+name = "tunekey"
+version = "0.1.0"
+edition = "2021"
+description = "A hybrid mocp + cmus terminal music player with background daemon, 2-pane TUI, and Vim navigation"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
+dirs = "6"
+lofty = "0.22"
+rand = "0.8"
+ratatui = "0.29"
+rodio = { version = "0.20", features = ["symphonia-all"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

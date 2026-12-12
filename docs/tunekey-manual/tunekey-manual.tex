@@ -1,0 +1,136 @@
+\setuppapersize[A4]
+\setuplayout[
+  location=middle,
+  width=middle,
+  height=middle,
+  topspace=0.95cm,
+  bottomspace=1.5cm,
+  header=0.6cm,
+  headerdistance=1.0cm
+]
+
+\setupbodyfont[pagella, 11pt]
+\setuphead[section][style=\bfa]
+\setuphead[title][align=middle]
+\setupitemize[each][indentnext=no]
+
+\setupinteraction[
+  state=start,
+  title={Tunekey Manual},
+  subtitle={A hybrid mocp + cmus terminal music player with background daemon and Vim navigation (Version 0.1.0)},
+  author={Tunekey Contributors},
+  subject={User manual and keyboard shortcut reference for the Tunekey terminal music player},
+  keyword={Tunekey, mocp, cmus, Rust, terminal music player, keyboard shortcuts, manual},
+]
+
+\placebookmarks[section,subsection]
+\setupinteractionscreen[option=bookmark]
+
+% Keycaps follow Foliokey/Sioyek's TikZ macro. Needs ConTeXt's TikZ module (PGF).
+\usemodule[tikz]
+\usetikzlibrary[backgrounds,calc]
+
+\def\keystroke#1{%
+  \starttikzpicture[baseline=(key.base), very thin, line cap=round, black, rounded corners=0pt]%
+    \node [draw, fill=white, fill opacity=1, rectangle, rounded corners=2pt, inner sep=1pt, minimum width=1.2em, font=\ss\tfx] (key) {#1\strut};
+    \startscope[on background layer]
+      \draw [rounded corners=1pt, fill=white] ($ (key.north west) + (-2pt, 2pt) $) rectangle ($ (key.south east) + (2pt, -2pt) $);
+      \fill [gray!60] ($ (key.south west) + (2pt, 0.1pt) $) -- ($ (key.south west) + (-1pt, -2pt) $)
+                  -- ($ (key.south east) + (1pt, -2pt) $)  -- ($ (key.south east) + (-2pt, 0.1pt) $) -- cycle;
+      \fill [gray!60] ($ (key.south east) + (-0.1pt, 2pt) $) -- ($ (key.south east) + (2pt, -1pt) $)
+                  -- ($ (key.north east) + (2pt, 1pt) $)    -- ($ (key.north east) + (-0.1pt, -2pt) $) -- cycle;
+    \stopscope
+    \draw ($ (key.north west) + (0.1pt, -2pt) $) -- ($ (key.north west) + (-2pt, 1pt) $);
+    \draw ($ (key.north west) + (2pt, -0.1pt) $) -- ($ (key.north west) + (-1pt, 2pt) $);
+    \draw ($ (key.north east) + (-0.1pt, -2pt) $) -- ($ (key.north east) + (2pt, 1pt) $);
+    \draw ($ (key.north east) + (-2pt, -0.1pt) $) -- ($ (key.north east) + (1pt, 2pt) $);
+    \draw ($ (key.south west) + (0.1pt, 2pt) $) -- ($ (key.south west) + (-2pt, -1pt) $);
+    \draw ($ (key.south west) + (2pt, 0.1pt) $) -- ($ (key.south west) + (-1pt, -2pt) $);
+    \draw ($ (key.south east) + (-0.1pt, 2pt) $) -- ($ (key.south east) + (2pt, -1pt) $);
+    \draw ($ (key.south east) + (-2pt, 0.1pt) $) -- ($ (key.south east) + (-1pt, -2pt) $);
+  \stoptikzpicture%
+}
+
+\def\pagenum#1{%
+  \keystroke{#1}%
+}
+\setuppagenumbering[state=start, location={header,middle}, command=\pagenum]
+
+\startluacode
+  interfaces.definecommand("keycombo", {
+    arguments = { { "content", "string" } },
+    macro = function(spec)
+      local first = true
+      for part in string.gmatch(spec, "[^+]+") do
+        if part ~= "" then
+          if not first then context("+") end
+          context("\\keystroke{") context(part) context("}")
+          first = false
+        end
+      end
+    end,
+  })
+\stopluacode
+
+\starttext
+
+\startalignment[middle]
+  \title{Tunekey Manual}
+  \blank[small]
+  \midaligned{\externalfigure[../../assets/tunekey.svg][width=2.2cm]}
+  \blank[small]
+  \it{A hybrid mocp + cmus terminal music player with background daemon and Vim navigation.\\
+  Version 0.1.0}
+\stopalignment
+
+\blank[big]
+
+Tunekey is a Rust terminal music player that combines the straightforward
+two-pane layout and background daemon of \type{mocp} with the Vim-style
+navigation and command-line ergonomics of \type{cmus}. Audio playback is
+powered by pure Rust (\type{rodio} + \type{symphonia}), supporting MP3, FLAC,
+WAV, OGG, and AAC/M4A out of the box.
+
+Keycaps follow the Foliokey/Sioyek convention: \keystroke{j} means one key
+press, while \keycombo{Ctrl+d} means holding \keystroke{Ctrl} and pressing
+\keystroke{d}.
+
+\section{Navigation (Vim-style)}
+
+\startitemize
+  \item \keystroke{j} / \keystroke{Down}: move cursor down one entry.
+  \item \keystroke{k} / \keystroke{Up}: move cursor up one entry.
+  \item \keystroke{h} / \keystroke{Left}: go to parent directory (Browser) or seek \type{-5s} (Playlist).
+  \item \keystroke{l} / \keystroke{Right}: enter directory / play file (Browser) or seek \type{+5s} (Playlist).
+  \item \keystroke{g}\keystroke{g} / \keystroke{G}: jump to the first / last entry.
+  \item \keystroke{Tab}: switch active pane (Browser $\leftrightarrow$ Playlist).
+  \item \keystroke{/}: live search/filter in the Browser pane.
+  \item \keystroke{:}: enter command mode (\type{:add}, \type{:seek}, \type{:save}, \type{:load}, \type{:clear}, \type{:theme}, \type{:q}).
+\stopitemize
+
+\section{Playback \& Playlist Controls}
+
+\startitemize
+  \item \keystroke{Enter}: open directory, play file, or play selected playlist track.
+  \item \keystroke{a}: add selected file or folder to the playlist.
+  \item \keystroke{d} / \keystroke{c}: remove selected track / clear playlist.
+  \item \keystroke{Space} / \keystroke{p}: toggle play / pause.
+  \item \keystroke{n} / \keystroke{b} / \keystroke{s}: next track / previous track / stop.
+  \item \keystroke{[} / \keystroke{]}: seek \type{-5s} / \type{+5s} (global).
+  \item \keystroke{<} / \keystroke{>}: fast seek \type{-30s} / \type{+30s} (global).
+  \item \keystroke{+} / \keystroke{-}: volume up / down (5\% steps).
+  \item \keystroke{S} / \keystroke{R} / \keystroke{X}: toggle Shuffle / Repeat / AutoNext.
+  \item \keystroke{T}: cycle color theme.
+  \item \keystroke{?}: toggle the in-app help overlay.
+  \item \keystroke{q} / \keystroke{Q}: detach TUI (keep playing in background) / quit and stop daemon.
+\stopitemize
+
+\section{CLI \& WezTerm Integration}
+
+Tunekey exposes subcommands for scripting and status bars:
+\type{tunekey status} outputs \type{cmus-remote -Q}-compatible metadata
+(\type{status}, \type{file}, \type{tag artist}, \type{tag title},
+\type{duration}, \type{position}), making it a drop-in replacement for
+WezTerm's bottom status bar.
+
+\stoptext
