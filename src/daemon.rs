@@ -138,7 +138,20 @@ impl DaemonState {
                 self.player.position_secs = self.audio.position().as_secs();
                 IpcResponse::State(self.player.clone())
             }
-            IpcCommand::PlayIndex(idx) => self.play_index(idx),
+            IpcCommand::PlayIndex(idx) => {
+                if self.player.status == PlayStatus::Stopped
+                    && self.player.current_index == Some(idx)
+                    && self.player.position_secs > 0
+                {
+                    let resume_pos = self.player.position_secs;
+                    let resp = self.play_index(idx);
+                    if self.audio.seek(Duration::from_secs(resume_pos)).is_ok() {
+                        self.player.position_secs = resume_pos;
+                    }
+                    return resp;
+                }
+                self.play_index(idx)
+            }
             IpcCommand::PlayPath(path) => {
                 let files = collect_audio_files(&path);
                 if files.is_empty() {

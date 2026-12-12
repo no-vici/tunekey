@@ -491,6 +491,10 @@ impl App {
                         let _ = send_command(&IpcCommand::SeekRelative(30));
                         self.refresh_player();
                     }
+                    KeyCode::Char('0') => {
+                        let _ = send_command(&IpcCommand::SeekAbsolute(0));
+                        self.refresh_player();
+                    }
                     KeyCode::Char('b') => {
                         let _ = send_command(&IpcCommand::Prev);
                         self.refresh_player();
@@ -764,6 +768,7 @@ fn draw_ui(f: &mut Frame, app: &mut App) {
             Line::from("  n / b / s      Next / Prev / Stop"),
             Line::from("  [ / ]          Seek -5s / +5s (global)"),
             Line::from("  < / >          Seek -30s / +30s (global)"),
+            Line::from("  0              Restart current track (seek 00:00)"),
             Line::from("  + / -          Volume Up / Down"),
             Line::from("  S / R / X      Toggle Shuffle / Repeat / AutoNext"),
             Line::from("  T              Cycle Theme"),

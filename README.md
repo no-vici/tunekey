@@ -16,7 +16,7 @@
 - **2-Pane Layout**: Left pane for folder/file browsing, right pane for the active playlist/queue, plus a bottom progress & status bar.
 - **Vim-Style Navigation (`cmus`-style)**: `j/k/h/l`, `gg/G`, `Tab` to switch panes, `/` live search, `:` command mode (`:add`, `:seek`, `:save`, `:load`, `:clear`, `:theme`, `:q`).
 - **Pure Rust Audio**: Powered by `rodio` + `symphonia` (MP3, FLAC, WAV, OGG, AAC/M4A) with zero external C media dependencies.
-- **Playback Controls**: Shuffle (`S`), Repeat (`R`), AutoNext (`X`), global seek (`[`/`]` for ±5s, `<`/`>` for ±30s), `.m3u` playlist save/load, volume control (`+/-`), and in-app help (`?`).
+- **Playback Controls**: Shuffle (`S`), Repeat (`R`), AutoNext (`X`), global seek (`[`/`]` for ±5s, `<`/`>` for ±30s, `0` to restart track), `.m3u` playlist save/load, volume control (`+/-`), and in-app help (`?`).
 - **WezTerm Integration**: `tunekey status` outputs `cmus-remote -Q`-compatible metadata for [`wezterm/status.lua`](wezterm/status.lua).
 
 ## Installation
