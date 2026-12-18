@@ -10,11 +10,11 @@ local cache = {
 
 -- Helper to get full path for Homebrew binaries on Apple Silicon Mac
 local function get_bin_path(cmd)
-  -- Check if we are on Apple Silicon Mac
-  if wezterm.target_triple:find("darwin") then
+  if wezterm.target_triple == "aarch64-apple-darwin" then
+    return "/opt/homebrew/bin/" .. cmd
+  elseif wezterm.target_triple:find("darwin") then
     return "/usr/local/bin/" .. cmd
   end
-  -- Default for Linux or Intel Mac
   return cmd
 end
 

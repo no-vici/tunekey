@@ -144,7 +144,13 @@ impl App {
     fn refresh_player(&mut self) {
         if let Ok(IpcResponse::State(state)) = send_command(&IpcCommand::GetState) {
             self.player = state;
-            if !self.player.playlist.is_empty() && self.playlist_state.selected().is_none() {
+            if let Some(sel) = self.playlist_state.selected() {
+                if self.player.playlist.is_empty() {
+                    self.playlist_state.select(None);
+                } else if sel >= self.player.playlist.len() {
+                    self.playlist_state.select(Some(self.player.playlist.len() - 1));
+                }
+            } else if !self.player.playlist.is_empty() {
                 self.playlist_state.select(Some(0));
             }
         }
