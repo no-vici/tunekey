@@ -1,6 +1,6 @@
 cask "tunekey" do
-  version "0.1.1"
-  sha256 "135e1b7c29c10ad0b8cac9437a233d21ac2f1d250f3b8c7409b8fce54b0cfd07"
+  version "0.1.2"
+  sha256 "fa8234a53c96030649b35171967db99d7b07b5af57ffa4c3172f394d37705089"
 
   url "https://github.com/no-vici/tunekey/releases/download/v#{version}/tunekey-#{version}-macos-universal.dmg"
   name "tunekey"
