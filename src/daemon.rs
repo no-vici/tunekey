@@ -45,10 +45,46 @@ impl DaemonState {
         serde_json::from_str::<PlayerState>(&content).ok()
     }
 
-    fn save_state(&mut self) {
-        if self.player.status != PlayStatus::Stopped {
-            self.player.position_secs = self.audio.position().as_secs();
+    fn track_key(path: &std::path::Path) -> String {
+        std::fs::canonicalize(path)
+            .unwrap_or_else(|_| path.to_path_buf())
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    fn record_current_position(&mut self) {
+        let Some(track) = &self.player.current_track else {
+            return;
+        };
+        let pos = if self.player.status == PlayStatus::Stopped {
+            self.player.position_secs
+        } else {
+            self.audio.position().as_secs()
+        };
+        self.player.position_secs = pos;
+
+        let key = Self::track_key(&track.path);
+        if track.duration_secs >= 300 {
+            if pos >= 5 && pos + 10 < track.duration_secs {
+                self.player.track_positions.insert(key, pos);
+            } else if pos + 10 >= track.duration_secs {
+                self.player.track_positions.remove(&key);
+            }
         }
+    }
+
+    fn saved_position_for(&self, path: &std::path::Path) -> Duration {
+        let key = Self::track_key(path);
+        self.player
+            .track_positions
+            .get(&key)
+            .copied()
+            .map(Duration::from_secs)
+            .unwrap_or(Duration::ZERO)
+    }
+
+    fn save_state(&mut self) {
+        self.record_current_position();
         let path = state_path();
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -59,13 +95,24 @@ impl DaemonState {
     }
 
     fn play_index(&mut self, idx: usize) -> IpcResponse {
+        self.record_current_position();
+        let resume_pos = self
+            .player
+            .playlist
+            .get(idx)
+            .map(|t| self.saved_position_for(&t.path))
+            .unwrap_or(Duration::ZERO);
+        self.play_index_at(idx, resume_pos)
+    }
+
+    fn play_index_at(&mut self, idx: usize, initial_pos: Duration) -> IpcResponse {
         if idx >= self.player.playlist.len() {
             return IpcResponse::Error("Playlist index out of bounds".to_string());
         }
         let track = self.player.playlist[idx].clone();
         let path = track.path.clone();
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.audio.play_file(&path)
+            self.audio.play_file_at(&path, initial_pos)
         }));
         match res {
             Ok(Ok(())) => {
@@ -73,7 +120,7 @@ impl DaemonState {
                 self.player.duration_secs = track.duration_secs;
                 self.player.current_track = Some(track);
                 self.player.status = PlayStatus::Playing;
-                self.player.position_secs = 0;
+                self.player.position_secs = initial_pos.as_secs();
                 IpcResponse::Ok
             }
             Ok(Err(e)) => IpcResponse::Error(e),
@@ -138,21 +185,17 @@ impl DaemonState {
                 self.player.position_secs = self.audio.position().as_secs();
                 IpcResponse::State(self.player.clone())
             }
-            IpcCommand::PlayIndex(idx) => {
-                if self.player.status == PlayStatus::Stopped
-                    && self.player.current_index == Some(idx)
-                    && self.player.position_secs > 0
-                {
-                    let resume_pos = self.player.position_secs;
-                    let resp = self.play_index(idx);
-                    if self.audio.seek(Duration::from_secs(resume_pos)).is_ok() {
-                        self.player.position_secs = resume_pos;
-                    }
-                    return resp;
-                }
-                self.play_index(idx)
-            }
+            IpcCommand::PlayIndex(idx) => self.play_index(idx),
             IpcCommand::PlayPath(path) => {
+                if path.is_file() {
+                    let target_canon = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                    if let Some(existing_idx) = self.player.playlist.iter().position(|t| {
+                        std::fs::canonicalize(&t.path).unwrap_or_else(|_| t.path.clone())
+                            == target_canon
+                    }) {
+                        return self.play_index(existing_idx);
+                    }
+                }
                 let files = collect_audio_files(&path);
                 if files.is_empty() {
                     return IpcResponse::Error("No audio files found".to_string());
@@ -212,13 +255,7 @@ impl DaemonState {
                     PlayStatus::Stopped => {
                         if let Some(idx) = self.player.current_index {
                             let resume_pos = self.player.position_secs;
-                            let resp = self.play_index(idx);
-                            if resume_pos > 0 {
-                                if self.audio.seek(Duration::from_secs(resume_pos)).is_ok() {
-                                    self.player.position_secs = resume_pos;
-                                }
-                            }
-                            return resp;
+                            return self.play_index_at(idx, Duration::from_secs(resume_pos));
                         } else if !self.player.playlist.is_empty() {
                             return self.play_index(0);
                         }
@@ -297,15 +334,20 @@ impl DaemonState {
                 self.last_save = Instant::now();
             }
             if self.audio.is_finished() {
+                if let Some(track) = &self.player.current_track {
+                    let key = Self::track_key(&track.path);
+                    self.player.track_positions.remove(&key);
+                }
                 if self.player.auto_next {
                     self.next_track();
                 } else if self.player.repeat {
                     if let Some(idx) = self.player.current_index {
-                        self.play_index(idx);
+                        self.play_index_at(idx, Duration::ZERO);
                     }
                 } else {
                     self.audio.stop();
                     self.player.status = PlayStatus::Stopped;
+                    self.player.position_secs = 0;
                 }
             }
         }

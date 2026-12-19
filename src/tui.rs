@@ -638,7 +638,29 @@ fn draw_ui(f: &mut Frame, app: &mut App) {
                 t.title,
                 format_time(t.duration_secs)
             );
-            ListItem::new(Line::from(Span::styled(text, style)))
+            let key = std::fs::canonicalize(&t.path)
+                .unwrap_or_else(|_| t.path.clone())
+                .to_string_lossy()
+                .into_owned();
+            if let Some(&saved_pos) = app.player.track_positions.get(&key) {
+                ListItem::new(Line::from(vec![
+                    Span::styled(text, style),
+                    Span::raw(" "),
+                    Span::styled(
+                        "≡",
+                        Style::default()
+                            .bg(Color::Rgb(255, 215, 0))
+                            .fg(Color::Rgb(218, 37, 29))
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" [{}]", format_time(saved_pos)),
+                        Style::default().fg(Color::Yellow),
+                    ),
+                ]))
+            } else {
+                ListItem::new(Line::from(Span::styled(text, style)))
+            }
         })
         .collect();
 
