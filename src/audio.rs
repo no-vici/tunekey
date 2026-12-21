@@ -99,25 +99,42 @@ impl AudioEngine {
         })
     }
 
-    pub fn play_file(&mut self, path: &Path) -> Result<(), String> {
+    pub fn play_file_at(&mut self, path: &Path, initial_pos: Duration) -> Result<(), String> {
         self.stop();
         let path_buf = path.to_path_buf();
-        let pure_rust = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let file = File::open(&path_buf).map_err(|e| format!("Failed to open {:?}: {}", path_buf, e))?;
-            Decoder::new(BufReader::new(file)).map_err(|e| format!("Failed to decode {:?}: {}", path_buf, e))
-        }));
 
         let sink = Sink::try_new(&self.stream_handle)
             .map_err(|e| format!("Failed to create audio sink: {}", e))?;
         sink.set_volume(self.volume);
 
+        let pure_rust = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let file = File::open(&path_buf)
+                .map_err(|e| format!("Failed to open {:?}: {}", path_buf, e))?;
+            Decoder::new(BufReader::new(file))
+                .map_err(|e| format!("Failed to decode {:?}: {}", path_buf, e))
+        }));
+
         match pure_rust {
             Ok(Ok(source)) => {
                 sink.append(source);
+                if initial_pos > Duration::ZERO && sink.try_seek(initial_pos).is_err() {
+                    sink.stop();
+                    let new_sink = Sink::try_new(&self.stream_handle)
+                        .map_err(|e| format!("Failed to create audio sink: {}", e))?;
+                    new_sink.set_volume(self.volume);
+                    let ff_source = FfmpegPcmSource::new_at(path, initial_pos)?;
+                    new_sink.append(ff_source);
+                    new_sink.play();
+                    self.sink = Some(new_sink);
+                    self.current_path = Some(path_buf);
+                    self.started_at = Some(Instant::now());
+                    self.paused_at = None;
+                    self.seek_offset = initial_pos;
+                    return Ok(());
+                }
             }
             _ => {
-                // Stream PCM directly from ffmpeg without buffering the whole file
-                let source = FfmpegPcmSource::new_at(path, Duration::ZERO)?;
+                let source = FfmpegPcmSource::new_at(path, initial_pos)?;
                 sink.append(source);
             }
         }
@@ -128,7 +145,7 @@ impl AudioEngine {
         self.current_path = Some(path_buf);
         self.started_at = Some(Instant::now());
         self.paused_at = None;
-        self.seek_offset = Duration::ZERO;
+        self.seek_offset = initial_pos;
         Ok(())
     }
 

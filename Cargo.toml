@@ -1,6 +1,6 @@
 [package]
 name = "tunekey"
-version = "0.1.1"
+version = "0.1.3"
 edition = "2021"
 description = "A hybrid mocp + cmus terminal music player with background daemon, 2-pane TUI, and Vim navigation"
 

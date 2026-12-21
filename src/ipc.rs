@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -43,6 +44,8 @@ pub struct PlayerState {
     pub repeat: bool,
     pub auto_next: bool,
     pub playlist: Vec<TrackInfo>,
+    #[serde(default)]
+    pub track_positions: HashMap<String, u64>,
 }
 
 impl Default for PlayerState {
@@ -58,6 +61,7 @@ impl Default for PlayerState {
             repeat: false,
             auto_next: true,
             playlist: Vec::new(),
+            track_positions: HashMap::new(),
         }
     }
 }

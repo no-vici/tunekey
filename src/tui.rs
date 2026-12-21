@@ -293,7 +293,7 @@ impl App {
                 return true;
             }
             "add" if !arg.is_empty() => {
-                let p = PathBuf::from(arg);
+                let p = expand_tilde(arg);
                 match send_command(&IpcCommand::AddPath(p)) {
                     Ok(IpcResponse::Ok) => self.status_msg = Some(format!("Added {}", arg)),
                     Ok(IpcResponse::Error(e)) => self.status_msg = Some(e),
@@ -549,6 +549,19 @@ impl App {
     }
 }
 
+fn expand_tilde(arg: &str) -> PathBuf {
+    if let Some(rest) = arg.strip_prefix("~/") {
+        if let Some(home) = dirs::home_dir() {
+            return home.join(rest);
+        }
+    } else if arg == "~" {
+        if let Some(home) = dirs::home_dir() {
+            return home;
+        }
+    }
+    PathBuf::from(arg)
+}
+
 fn format_time(secs: u64) -> String {
     format!("{:02}:{:02}", secs / 60, secs % 60)
 }
@@ -638,7 +651,29 @@ fn draw_ui(f: &mut Frame, app: &mut App) {
                 t.title,
                 format_time(t.duration_secs)
             );
-            ListItem::new(Line::from(Span::styled(text, style)))
+            let key = std::fs::canonicalize(&t.path)
+                .unwrap_or_else(|_| t.path.clone())
+                .to_string_lossy()
+                .into_owned();
+            if let Some(&saved_pos) = app.player.track_positions.get(&key) {
+                ListItem::new(Line::from(vec![
+                    Span::styled(text, style),
+                    Span::raw(" "),
+                    Span::styled(
+                        "≡",
+                        Style::default()
+                            .bg(Color::Rgb(255, 215, 0))
+                            .fg(Color::Rgb(218, 37, 29))
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" [{}]", format_time(saved_pos)),
+                        Style::default().fg(Color::Yellow),
+                    ),
+                ]))
+            } else {
+                ListItem::new(Line::from(Span::styled(text, style)))
+            }
         })
         .collect();
 
@@ -716,15 +751,19 @@ fn draw_ui(f: &mut Frame, app: &mut App) {
     };
 
     let bar_width = bottom_chunks[1].width.saturating_sub(2) as usize;
-    let filled = ((bar_width as f64) * ratio).round() as usize;
-    let filled = filled.min(bar_width.saturating_sub(1));
-    let remaining = bar_width.saturating_sub(filled).saturating_sub(1);
-    let bar_line = Line::from(vec![
-        Span::raw(" "),
-        Span::styled("━".repeat(filled), Style::default().fg(theme.accent)),
-        Span::styled("●", Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
-        Span::styled("─".repeat(remaining), Style::default().fg(Color::DarkGray)),
-    ]);
+    let bar_line = if bar_width == 0 {
+        Line::from("")
+    } else {
+        let filled = ((bar_width as f64) * ratio).round() as usize;
+        let filled = filled.min(bar_width.saturating_sub(1));
+        let remaining = bar_width.saturating_sub(filled).saturating_sub(1);
+        Line::from(vec![
+            Span::raw(" "),
+            Span::styled("━".repeat(filled), Style::default().fg(theme.accent)),
+            Span::styled("●", Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
+            Span::styled("─".repeat(remaining), Style::default().fg(Color::DarkGray)),
+        ])
+    };
     f.render_widget(Paragraph::new(bar_line), bottom_chunks[1]);
 
     let status_line = match app.input_mode {

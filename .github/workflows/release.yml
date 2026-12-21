@@ -77,10 +77,12 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           SHA256="$(cat artifacts/dmg.sha256)"
+          git fetch origin main
+          git checkout -B main origin/main
           sed -i "s/version \".*\"/version \"${VERSION}\"/" Casks/tunekey.rb
           sed -i "s/sha256 .*/sha256 \"${SHA256}\"/" Casks/tunekey.rb
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Casks/tunekey.rb
           git commit -m "chore(cask): update tunekey to v${VERSION}" || exit 0
-          git push origin HEAD:main
+          git push origin main
